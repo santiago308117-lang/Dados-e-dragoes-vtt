@@ -1,5 +1,4 @@
-
-import os, json, subprocess
+import os, json, shutil, subprocess
 
 for d in ["scripts/core", "scripts/network", "scripts/ui", "scripts/vtt", "scripts/data", "scenes", "themes", "build/android", "build/pc", "/root/.android", "/root/.config/godot"]:
     os.makedirs(d, exist_ok=True)
@@ -17,8 +16,10 @@ for r, _, files in os.walk("/root"):
         win_tpl = os.path.join(r, "windows_release_x86_64.exe")
 
 sdk_path = os.environ.get("ANDROID_HOME", "/usr/lib/android-sdk")
+java_path = os.path.dirname(os.path.dirname(os.path.realpath(shutil.which("java"))))
+
 with open("/root/.config/godot/editor_settings-4.3.tres", "w") as f:
-    f.write('[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path="' + sdk_path + '"\nexport/android/debug_keystore="' + ks + '"\nexport/android/debug_keystore_user="androiddebugkey"\nexport/android/debug_keystore_pass="android"\n')
+    f.write('[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path="' + java_path + '"\nexport/android/android_sdk_path="' + sdk_path + '"\nexport/android/debug_keystore="' + ks + '"\nexport/android/debug_keystore_user="androiddebugkey"\nexport/android/debug_keystore_pass="android"\n')
 
 with open("export_presets.cfg", "w") as f:
     f.write('[preset.0]\nname="Android"\nplatform="Android"\nrunnable=true\ndedicated_server=false\ncustom_features=""\nexport_filter="all_resources"\ninclude_filter="*.tres, *.gdshader, *.json, *.png, *.wav, *.ogg, *.svg"\nexclude_filter=""\nexport_path="build/android/dados_e_dragoes.apk"\n\n[preset.0.options]\ncustom_template/debug="' + apk_tpl + '"\ncustom_template/release="' + apk_tpl + '"\ngradle_build/use_gradle_build=false\ngradle_build/export_format=0\narchitectures/armeabi-v7a=false\narchitectures/arm64-v8a=true\nversion/code=1\nversion/name="1.0"\npackage/unique_name="com.dadosedragoes.vtt"\npackage/name="Dados & Dragões"\npackage/signed=true\nkeystore/debug="' + ks + '"\nkeystore/debug_user="androiddebugkey"\nkeystore/debug_password="android"\npermissions/internet=true\npermissions/read_external_storage=true\n\n[preset.1]\nname="Windows Desktop"\nplatform="Windows Desktop"\nrunnable=true\ndedicated_server=false\ncustom_features=""\nexport_filter="all_resources"\ninclude_filter="*.tres, *.gdshader, *.json, *.png, *.wav, *.ogg, *.svg"\nexclude_filter=""\nexport_path="build/pc/DadosEDragoes.exe"\n\n[preset.1.options]\ncustom_template/release="' + win_tpl + '"\nbinary_format/64_bits=true\n')
@@ -40,6 +41,7 @@ with open("env_config.json", "w") as f:
 
 subprocess.run(["godot", "--headless", "--export-debug", "Android", "build/android/dados_e_dragoes.apk"], check=True)
 subprocess.run(["godot", "--headless", "--export-release", "Windows Desktop", "build/pc/DadosEDragoes.exe"], check=True)
+
 
 
 
