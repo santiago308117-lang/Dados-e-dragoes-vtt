@@ -1,101 +1,33 @@
-name: Instalar Bloco 3 Final
+name: Compilar APK e PC
 on:
   workflow_dispatch:
-permissions:
-  contents: write
 jobs:
-  bloco3:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          mkdir -p scripts/data
-          cat << 'EOF' > scripts/data/ContentCatalog.gd
-          extends Node
-          class_name ContentCatalog
-          const SHOP_ITEMS := [
-          	{"id":"espada_longa","nome":"Espada Longa (1d8 Cortante)","preco":"15 PO","magic":false,"cor":Color(0.85,0.72,0.3)},
-          	{"id":"arco_longo","nome":"Arco Longo (1d8 Perfurante)","preco":"50 PO","magic":false,"cor":Color(0.7,0.52,0.28)},
-          	{"id":"armadura_placas","nome":"Armadura de Placas (CA 18)","preco":"1.500 PO","magic":false,"cor":Color(0.75,0.78,0.82)},
-          	{"id":"escudo_pesado","nome":"Escudo Pesado (+2 CA)","preco":"10 PO","magic":false,"cor":Color(0.82,0.65,0.25)},
-          	{"id":"pocao_cura","nome":"Poção de Cura (2d4+2 PV)","preco":"50 PO","magic":false,"cor":Color(0.85,0.18,0.18)},
-          	{"id":"lamina_flamigera","nome":"Lâmina Flamígera (+2d6 Fogo)","preco":"5.000 PO","magic":true,"cor":Color(0.95,0.35,0.12)},
-          	{"id":"cajado_poder","nome":"Cajado do Poder (Raro)","preco":"12.000 PO","magic":true,"cor":Color(0.65,0.28,0.9)}
-          ]
-          const MONSTERS := [
-          	{"nome":"Dragão Vermelho Adulto","nd":"17","ca":"19","pv":"256 (19d12+133)","desloc":"12m, Voo 24m","stats":"FOR 27(+8) DES 10(+0) CON 25(+7) INT 16(+3) SAB 13(+1) CAR 21(+5)","acoes":"Mordida +14 (2d10+8+2d6 Fogo) • Garra +14 (2d6+8) • Sopro CD 21 (18d6 Fogo)"},
-          	{"nome":"Fera Cornuda do Abismo","nd":"11","ca":"17","pv":"178 (17d10+85)","desloc":"12m","stats":"FOR 22(+6) DES 14(+2) CON 21(+5) INT 10(+0) SAB 12(+1) CAR 14(+2)","acoes":"Chifres +10 (2d12+6 Perfurante) • Garras +10 (2d8+6 Cortante)"},
-          	{"nome":"Goblin Saqueador","nd":"1/4","ca":"15","pv":"7 (2d6)","desloc":"9m","stats":"FOR 8(-1) DES 14(+2) CON 10(+0) INT 10(+0) SAB 8(-1) CAR 8(-1)","acoes":"Cimitarra +4 (1d6+2) • Arco Curto +4 (1d6+2)"}
-          ]
-          EOF
-          cat << 'EOF' > scripts/ui/MainShell.gd
-          extends Control
-          var content_area: Control
-          var status_banner: Label
-          var unlocked_magic := {}
-          const CARDS := [
-          	{"id":"personagens","titulo":"Personagens","sub":"Crie e gerencie heróis"},
-          	{"id":"online","titulo":"Jogar online","sub":"Mesas e campanhas"},
-          	{"id":"loja","titulo":"Tabela da loja","sub":"Equipamentos e itens >"},
-          	{"id":"mestre","titulo":"Mestre","sub":"Ferramentas do mestre >"},
-          	{"id":"bestiario","titulo":"Bestiário","sub":"Criaturas e monstros >"},
-          	{"id":"magias","titulo":"Magias e truques","sub":"Grimório completo"},
-          	{"id":"livros","titulo":"Livros originais","sub":"PDFs e regras >"},
-          	{"id":"config","titulo":"Configurações","sub":"Ajustes e Discord"}
-          ]
-          func _ready() -> void:
-          	var bg := ColorRect.new(); bg.color = Color(0.08, 0.04, 0.03); bg.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(bg)
-          	var root := VBoxContainer.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_theme_constant_override("separation", 8); add_child(root)
-          	var title := Label.new(); title.text = "DADOS & DRAGÕES"; title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-          	title.add_theme_font_size_override("font_size", 40); title.add_theme_color_override("font_color", Color(0.831, 0.686, 0.216)); root.add_child(title)
-          	status_banner = Label.new(); status_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; root.add_child(status_banner)
-          	content_area = Control.new(); content_area.size_flags_vertical = Control.SIZE_EXPAND_FILL; root.add_child(content_area)
-          	var fab_row := HBoxContainer.new(); fab_row.alignment = BoxContainer.ALIGNMENT_END
-          	var dice_fab := Button.new(); dice_fab.text = "🎲 Rolar Dados 3D"; dice_fab.custom_minimum_size = Vector2(240, 68)
-          	dice_fab.pressed.connect(_quick_roll); fab_row.add_child(dice_fab); root.add_child(fab_row)
-          	var nav := HBoxContainer.new(); nav.custom_minimum_size = Vector2(0, 90)
-          	for t in ["Início", "Rolar", "Biblioteca", "Comunidade", "Perfil"]:
-          		var b := Button.new(); b.text = t; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-          		b.pressed.connect(func(): _show_home() if t == "Início" else (_quick_roll() if t == "Rolar" else _open_section(t.to_lower()))); nav.add_child(b)
-          	root.add_child(nav); _update_banner(); _show_home()
-          func _update_banner() -> void:
-          	status_banner.text = "Edição D&D %s • %s" % [AppConfig.active_edition, ("Sala: " + OnlineSessionManager.current_room_code) if OnlineSessionManager.is_online else "Offline Pronto"]
-          func _show_home() -> void:
-          	for c in content_area.get_children(): c.queue_free()
-          	var sc := ScrollContainer.new(); sc.set_anchors_preset(Control.PRESET_FULL_RECT); content_area.add_child(sc)
-          	var g := GridContainer.new(); g.columns = 2; g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); sc.add_child(g)
-          	for item in CARDS:
-          		var b := Button.new(); b.custom_minimum_size = Vector2(0, 145); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.text = item["titulo"] + "\n" + item["sub"]
-          		b.pressed.connect(func(): _open_section(item["id"])); g.add_child(b)
-          func _open_section(id: String) -> void:
-          	if id in ["online", "mestre"]: get_tree().change_scene_to_file("res://scenes/Arena3D.tscn"); return
-          	for c in content_area.get_children(): c.queue_free()
-          	var sc := ScrollContainer.new(); sc.set_anchors_preset(Control.PRESET_FULL_RECT); content_area.add_child(sc)
-          	var box := VBoxContainer.new(); box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; box.add_theme_constant_override("separation", 12); sc.add_child(box)
-          	var back := Button.new(); back.text = "← Voltar ao Início"; back.pressed.connect(_show_home); box.add_child(back)
-          	if id == "loja":
-          		for it in ContentCatalog.SHOP_ITEMS:
-          			var locked: bool = it["magic"] and not unlocked_magic.get(it["id"], false)
-          			var row := HBoxContainer.new(); var badge := ColorRect.new(); badge.color = it["cor"]; badge.custom_minimum_size = Vector2(44, 44); row.add_child(badge)
-          			var btn := Button.new(); btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-          			btn.text = ("🔒 [Mágico Trancado] " + it["nome"]) if locked else ("%s • %s" % [it["nome"], it["preco"]])
-          			btn.pressed.connect(func(): if it["magic"]: unlocked_magic[it["id"]] = not unlocked_magic.get(it["id"], false); _open_section("loja")); row.add_child(btn); box.add_child(row)
-          	elif id == "bestiario":
-          		for m in ContentCatalog.MONSTERS:
-          			var mb := Button.new(); mb.autowrap_mode = TextServer.AUTOWRAP_WORD
-          			mb.text = "%s (ND %s) • CA %s | PV %s | Desloc. %s\n%s\nAções: %s\n[Toque para Invocar na Arena]" % [m["nome"], m["nd"], m["ca"], m["pv"], m["desloc"], m["stats"], m["acoes"]]
-          			mb.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/Arena3D.tscn")); box.add_child(mb)
-          	elif id in ["livros", "biblioteca"]:
-          		var fd := FileDialog.new(); fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE; fd.access = FileDialog.ACCESS_FILESYSTEM; fd.filters = PackedStringArray(["*.pdf ; Arquivos PDF"]); add_child(fd)
-          		var imp := Button.new(); imp.text = "📂 Importar Arquivo PDF Local"; imp.pressed.connect(func(): fd.popup_centered()); box.add_child(imp)
-          	else:
-          		var ed := Button.new(); ed.text = "Alternar Edição D&D (Atual: %s)" % AppConfig.active_edition
-          		ed.pressed.connect(func(): AppConfig.set_edition("2014" if AppConfig.active_edition == "2024" else "2024"); _update_banner(); _open_section(id)); box.add_child(ed)
-          		var vz := Button.new(); vz.text = "🎙️ Abrir Chamada de Voz (Discord)"; vz.pressed.connect(func(): AppConfig.open_discord_voice()); box.add_child(vz)
-          func _quick_roll() -> void:
-          	var r := RulesEngine.parse_and_roll("1d20+5")
-          	OnlineSessionManager.push_roll_log(AppConfig.player_nickname, "Rolagem 3D", r)
-          	status_banner.text = "Dado 3D: %d (%s)" % [r["total"], str(r["rolls"])]
-          EOF
-          git config user.name "Bot" && git config user.email "bot@dadosedragoes.local"
-          git add . && git commit -m "bloco 3 final completo" && git push
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Instalar Godot 4 e Exportar APK e PC
+        run: |
+          mkdir -p ~/.android ~/.local/share/godot/export_templates/4.3.stable build/android build/pc
+          keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          BASE="https://github.com"
+          wget -q "${BASE}/Godot_v4.3-stable_linux.x86_64.zip"
+          unzip -q Godot_v4.3-stable_linux.x86_64.zip
+          mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          chmod +x /usr/local/bin/godot
+          wget -q "${BASE}/Godot_v4.3-stable_export_templates.tpz"
+          unzip -q Godot_v4.3-stable_export_templates.tpz
+          mv templates/* ~/.local/share/godot/export_templates/4.3.stable/
+          printf '{"SUPABASE_URL":"%s","SUPABASE_ANON_KEY":"%s"}' "${{ secrets.SUPABASE_URL }}" "${{ secrets.SUPABASE_ANON_KEY }}" > env_config.json
+          godot --headless --export-release "Android" build/android/dados_e_dragoes.apk
+          godot --headless --export-release "Windows Desktop" build/pc/DadosEDragoes.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dados_e_dragoes_builds
+          path: |
+            build/android/dados_e_dragoes.apk
+            build/pc/DadosEDragoes.exe
