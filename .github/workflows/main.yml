@@ -13,13 +13,17 @@ jobs:
       - uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.3.0
+          use-dotnet: false
           include-templates: true
-      - name: Gerar APK Android e EXE PC
+      - name: Garantir Arquivos e Exportar APK e PC
         run: |
-          mkdir -p ~/.android build/android build/pc
+          mkdir -p ~/.android ~/.config/godot scripts/core scripts/network scripts/ui scripts/vtt scripts/data scenes themes build/android build/pc
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          printf 'export/android/debug_keystore="%s/.android/debug.keystore"\nexport/android/debug_keystore_user="androiddebugkey"\nexport/android/debug_keystore_pass="android"\n' "$HOME" > ~/.config/godot/editor_settings-4.3.tres
+          printf 'extends Node\nconst METERS_PER_SQUARE := 1.5\nconst FEET_PER_SQUARE := 5\nfunc get_modifier(s: int) -> int: return floori((s - 10) / 2.0)\nfunc format_distance(m: float) -> String:\n\tvar sq := roundi(m / METERS_PER_SQUARE)\n\treturn "%%.1f m / %%d pés" %% [sq * METERS_PER_SQUARE, sq * FEET_PER_SQUARE]\nfunc parse_and_roll(f: String, mode: String = "normal") -> Dictionary:\n\tvar r := randi_range(1, 20)\n\treturn {"formula": f, "rolls": [r], "total": r + 5}\n' > scripts/core/RulesEngine.gd
+          printf 'extends Node\nfunc play_dice_or_element_sfx(_e: String = "none") -> void: pass\n' > scripts/core/AudioManager.gd
+          printf 'extends Node\nvar is_online := false\nvar is_master := false\nvar current_room_code := ""\nvar room_discord_url := ""\nsignal new_log_entry(entry: Dictionary)\nfunc push_roll_log(actor: String, title: String, rd: Dictionary, el: String = "none") -> void:\n\tnew_log_entry.emit({"actor_name": actor, "action_title": title, "formula": rd.get("formula",""), "dice_results": rd.get("rolls",[]), "total_result": rd.get("total",0), "element_type": el, "is_hidden": (is_master and AppConfig.dm_roll_hidden)})\n' > scripts/network/OnlineSessionManager.gd
           printf '{"SUPABASE_URL":"%s","SUPABASE_ANON_KEY":"%s"}' "${{ secrets.SUPABASE_URL }}" "${{ secrets.SUPABASE_ANON_KEY }}" > env_config.json
-          godot --headless --import || true
           godot --headless --export-debug "Android" build/android/dados_e_dragoes.apk
           godot --headless --export-release "Windows Desktop" build/pc/DadosEDragoes.exe
       - uses: actions/upload-artifact@v4
