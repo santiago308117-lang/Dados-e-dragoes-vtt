@@ -1,62 +1,123 @@
-name: Instalar Projeto Completo
+name: Instalar Core Scripts
 on:
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  setup:
+  core-scripts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Criar Estrutura e Build
+      - name: Criar Core Scripts
         run: |
-          mkdir -p scripts/core scripts/network scenes themes data .github/workflows
-          cat << 'EOF' > project.godot
-          config_version=5
-          [application]
-          config/name="Dados & Dragões"
-          run/main_scene="res://scenes/MainShell.tscn"
-          config/features=PackedStringArray("4.3", "Mobile")
-          [autoload]
-          AppConfig="*res://scripts/core/AppConfig.gd"
-          RulesEngine="*res://scripts/core/RulesEngine.gd"
-          AudioManager="*res://scripts/core/AudioManager.gd"
-          OnlineSessionManager="*res://scripts/network/OnlineSessionManager.gd"
-          [display]
-          window/size/viewport_width=1080
-          window/size/viewport_height=2340
-          window/stretch/mode="canvas_items"
-          window/stretch/aspect="expand"
-          [input_devices]
-          pointing/emulate_touch_from_mouse=true
-          [rendering]
-          renderer/rendering_method="mobile"
+          mkdir -p scripts/core
+          cat << 'EOF' > scripts/core/AppConfig.gd
+          extends Node
+          const SAVE_DIR := "user://dados_e_dragoes/"
+          const CAMPAIGNS_DIR := "user://dados_e_dragoes/campaigns/"
+          const CHARACTERS_DIR := "user://dados_e_dragoes/characters/"
+          const PDF_DIR := "user://dados_e_dragoes/imported_pdfs/"
+          var supabase_url: String = ""
+          var supabase_anon_key: String = ""
+          var device_id: String = ""
+          var player_nickname: String = "Aventureiro"
+          var active_edition: String = "2024"
+          var selected_dice_skin: int = 0
+          var dm_roll_hidden: bool = false
+          var discord_voice_link: String = ""
+          signal edition_changed(new_edition: String)
+          signal dm_roll_mode_changed(is_hidden: bool)
+          func _ready() -> void:
+          	for d in [SAVE_DIR, CAMPAIGNS_DIR, CHARACTERS_DIR, PDF_DIR]:
+          		if not DirAccess.dir_exists_absolute(d): DirAccess.make_dir_recursive_absolute(d)
+          	if FileAccess.file_exists("res://env_config.json"):
+          		var p = JSON.parse_string(FileAccess.open("res://env_config.json", FileAccess.READ).get_as_text())
+          		if typeof(p) == TYPE_DICTIONARY:
+          			supabase_url = p.get("SUPABASE_URL", "")
+          			supabase_anon_key = p.get("SUPABASE_ANON_KEY", "")
+          	var cfg := ConfigFile.new()
+          	if cfg.load(SAVE_DIR + "prefs.cfg") == OK:
+          		device_id = cfg.get_value("user", "device_id", "")
+          		player_nickname = cfg.get_value("user", "nickname", "Aventureiro")
+          		active_edition = cfg.get_value("rules", "edition", "2024")
+          		selected_dice_skin = cfg.get_value("visual", "dice_skin", 0)
+          		discord_voice_link = cfg.get_value("social", "discord_voice", "")
+          	if device_id == "":
+          		device_id = "dd_" + str(Time.get_unix_time_from_system()) + "_" + str(randi() % 999999)
+          		save_user_prefs()
+          func save_user_prefs() -> void:
+          	var cfg := ConfigFile.new()
+          	cfg.set_value("user", "device_id", device_id)
+          	cfg.set_value("user", "nickname", player_nickname)
+          	cfg.set_value("rules", "edition", active_edition)
+          	cfg.set_value("visual", "dice_skin", selected_dice_skin)
+          	cfg.set_value("social", "discord_voice", discord_voice_link)
+          	cfg.save(SAVE_DIR + "prefs.cfg")
+          func set_edition(ed: String) -> void:
+          	if ed in ["2014", "2024"] and active_edition != ed:
+          		active_edition = ed
+          		save_user_prefs()
+          		edition_changed.emit(active_edition)
+          func toggle_dm_roll_hidden() -> bool:
+          	dm_roll_hidden = not dm_roll_hidden
+          	dm_roll_mode_changed.emit(dm_roll_hidden)
+          	return dm_roll_hidden
+          func open_discord_voice(url: String = "") -> void:
+          	var t := url if url != "" else discord_voice_link
+          	if t == "": t = "https://discord.com"
+          	OS.shell_open(t)
           EOF
-          cat << 'EOF' > export_presets.cfg
-          [preset.0]
-          name="Android"
-          platform="Android"
-          runnable=true
-          export_filter="all_resources"
-          include_filter="*.tres, *.gdshader, *.json, *.png, *.wav, *.ogg, *.svg"
-          export_path="build/android/dados_e_dragoes.apk"
-          [preset.0.options]
-          architectures/armeabi-v7a=false
-          architectures/arm64-v8a=true
-          package/unique_name="com.dadosedragoes.vtt"
-          package/name="Dados & Dragões"
-          permissions/internet=true
-          permissions/read_external_storage=true
-          [preset.1]
-          name="Windows Desktop"
-          platform="Windows Desktop"
-          runnable=true
-          export_filter="all_resources"
-          include_filter="*.tres, *.gdshader, *.json, *.png, *.wav, *.ogg, *.svg"
-          export_path="build/pc/DadosEDragoes.exe"
+          cat << 'EOF' > scripts/core/RulesEngine.gd
+          extends Node
+          const METERS_PER_SQUARE := 1.5
+          const FEET_PER_SQUARE := 5
+          func get_modifier(score: int) -> int: return floori((score - 10) / 2.0)
+          func format_modifier(mod: int) -> String: return ("+" + str(mod)) if mod >= 0 else str(mod)
+          func get_proficiency_bonus(lvl: int) -> int: return 2 + floori((clampi(lvl, 1, 20) - 1) / 4.0)
+          func format_distance(meters: float) -> String:
+          	var sq := roundi(meters / METERS_PER_SQUARE)
+          	return "%.1f m / %d pés" % [sq * METERS_PER_SQUARE, sq * FEET_PER_SQUARE]
+          func parse_and_roll(formula: String, mode: String = "normal") -> Dictionary:
+          	var clean := formula.to_lower().replace(" ", "")
+          	var bonus := 0
+          	var dice_part := clean
+          	if "+" in clean:
+          		var p := clean.split("+"); dice_part = p[0]; bonus = int(p[1])
+          	elif "-" in clean:
+          		var p := clean.split("-"); dice_part = p[0]; bonus = -int(p[1])
+          	var ds := dice_part.split("d")
+          	var count := maxi(1, int(ds[0])) if ds[0] != "" else 1
+          	var sides := maxi(2, int(ds[1])) if ds.size() > 1 else 20
+          	var rolls: Array[int] = []
+          	var total_dice := 0
+          	if count == 1 and sides == 20 and mode in ["vantagem", "desvantagem"]:
+          		var r1 := randi_range(1, 20); var r2 := randi_range(1, 20)
+          		rolls = [r1, r2]
+          		total_dice = maxi(r1, r2) if mode == "vantagem" else mini(r1, r2)
+          	else:
+          		for i in range(count):
+          			var r := randi_range(1, sides); rolls.append(r); total_dice += r
+          	return {"formula": formula, "mode": mode, "rolls": rolls, "bonus": bonus, "total": total_dice + bonus}
+          EOF
+          cat << 'EOF' > scripts/core/AudioManager.gd
+          extends Node
+          var music_player: AudioStreamPlayer
+          var sfx_player: AudioStreamPlayer
+          var is_muted: bool = false
+          func _ready() -> void:
+          	music_player = AudioStreamPlayer.new(); add_child(music_player)
+          	sfx_player = AudioStreamPlayer.new(); add_child(sfx_player)
+          	if ResourceLoader.exists("res://audio/music/epic_boss_battle.ogg"):
+          		music_player.stream = load("res://audio/music/epic_boss_battle.ogg"); music_player.play()
+          func play_dice_or_element_sfx(element: String = "none") -> void:
+          	if is_muted: return
+          	var p := "res://audio/sfx/dice_roll.wav"
+          	if ResourceLoader.exists(p): sfx_player.stream = load(p); sfx_player.play()
+          func set_muted(muted: bool) -> void:
+          	is_muted = muted; AudioServer.set_bus_mute(0, is_muted)
           EOF
           git config user.name "Bot"
           git config user.email "bot@dadosedragoes.local"
           git add .
-          git commit -m "setup inicial"
+          git commit -m "core scripts"
           git push
