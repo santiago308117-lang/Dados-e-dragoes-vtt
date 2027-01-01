@@ -1,0 +1,62 @@
+name: Instalar Projeto Completo
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Criar Estrutura e Build
+        run: |
+          mkdir -p scripts/core scripts/network scenes themes data .github/workflows
+          cat << 'EOF' > project.godot
+          config_version=5
+          [application]
+          config/name="Dados & Dragões"
+          run/main_scene="res://scenes/MainShell.tscn"
+          config/features=PackedStringArray("4.3", "Mobile")
+          [autoload]
+          AppConfig="*res://scripts/core/AppConfig.gd"
+          RulesEngine="*res://scripts/core/RulesEngine.gd"
+          AudioManager="*res://scripts/core/AudioManager.gd"
+          OnlineSessionManager="*res://scripts/network/OnlineSessionManager.gd"
+          [display]
+          window/size/viewport_width=1080
+          window/size/viewport_height=2340
+          window/stretch/mode="canvas_items"
+          window/stretch/aspect="expand"
+          [input_devices]
+          pointing/emulate_touch_from_mouse=true
+          [rendering]
+          renderer/rendering_method="mobile"
+          EOF
+          cat << 'EOF' > export_presets.cfg
+          [preset.0]
+          name="Android"
+          platform="Android"
+          runnable=true
+          export_filter="all_resources"
+          include_filter="*.tres, *.gdshader, *.json, *.png, *.wav, *.ogg, *.svg"
+          export_path="build/android/dados_e_dragoes.apk"
+          [preset.0.options]
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          package/unique_name="com.dadosedragoes.vtt"
+          package/name="Dados & Dragões"
+          permissions/internet=true
+          permissions/read_external_storage=true
+          [preset.1]
+          name="Windows Desktop"
+          platform="Windows Desktop"
+          runnable=true
+          export_filter="all_resources"
+          include_filter="*.tres, *.gdshader, *.json, *.png, *.wav, *.ogg, *.svg"
+          export_path="build/pc/DadosEDragoes.exe"
+          EOF
+          git config user.name "Bot"
+          git config user.email "bot@dadosedragoes.local"
+          git add .
+          git commit -m "setup inicial"
+          git push
