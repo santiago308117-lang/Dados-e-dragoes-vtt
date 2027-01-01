@@ -16,8 +16,10 @@ src_zip = os.path.join(tpl_dir, "android_source.zip")
 if os.path.exists(src_zip):
     with zipfile.ZipFile(src_zip, "r") as zf:
         zf.extractall("android/build")
-    with open("android/.gdignore", "w") as f:
-        f.write("")
+with open("android/build/.build_version", "w") as f:
+    f.write("4.3.stable\n")
+with open("android/.gdignore", "w") as f:
+    f.write("")
 
 ks = os.path.join(and_dir, "debug.keystore")
 if not os.path.exists(ks):
