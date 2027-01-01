@@ -48,6 +48,7 @@ with open("scripts/network/OnlineSessionManager.gd", "w") as f:
 with open("env_config.json", "w") as f:
     json.dump({"SUPABASE_URL": os.environ.get("SB_URL", ""), "SUPABASE_ANON_KEY": os.environ.get("SB_KEY", "")}, f)
 
+subprocess.run(["godot", "--headless", "--editor", "--quit"], timeout=25)
 subprocess.run(["godot", "--headless", "--export-debug", "Android", "build/android/dados_e_dragoes.apk"], check=True)
 subprocess.run(["godot", "--headless", "--export-release", "Windows Desktop", "build/pc/DadosEDragoes.exe"], check=True)
 
