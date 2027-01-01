@@ -1,16 +1,23 @@
 
-import os, json, shutil, subprocess
+import os, json, shutil, zipfile, subprocess
 
 home = os.path.expanduser("~")
 tpl_dir = os.path.join(home, ".local/share/godot/export_templates/4.3.stable")
 cfg_dir = os.path.join(home, ".config/godot")
 and_dir = os.path.join(home, ".android")
 
-for d in ["scripts/core", "scripts/network", "scripts/ui", "scripts/vtt", "scripts/data", "scenes", "themes", "build/android", "build/pc", tpl_dir, cfg_dir, and_dir]:
+for d in ["scripts/core", "scripts/network", "scripts/ui", "scripts/vtt", "scripts/data", "scenes", "themes", "build/android", "build/pc", "android/build", tpl_dir, cfg_dir, and_dir]:
     os.makedirs(d, exist_ok=True)
 
 with open("icon.svg", "w") as f:
     f.write('<svg xmlns="http://w3.org" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="24" fill="#1A0E0A"/><circle cx="64" cy="64" r="48" fill="#C62828" stroke="#D4AF37" stroke-width="6"/></svg>')
+
+src_zip = os.path.join(tpl_dir, "android_source.zip")
+if os.path.exists(src_zip):
+    with zipfile.ZipFile(src_zip, "r") as zf:
+        zf.extractall("android/build")
+    with open("android/.gdignore", "w") as f:
+        f.write("")
 
 ks = os.path.join(and_dir, "debug.keystore")
 if not os.path.exists(ks):
