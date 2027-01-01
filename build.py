@@ -1,11 +1,14 @@
 import os, json, subprocess
 
-for d in ["scripts/core", "scripts/network", "scripts/ui", "scripts/vtt", "scripts/data", "scenes", "themes", "build/android", "build/pc", os.path.expanduser("~/.android")]:
+for d in ["scripts/core", "scripts/network", "scripts/ui", "scripts/vtt", "scripts/data", "scenes", "themes", "build/android", "build/pc", os.path.expanduser("~/.android"), os.path.expanduser("~/.config/godot")]:
     os.makedirs(d, exist_ok=True)
 
 ks = os.path.expanduser("~/.android/debug.keystore")
 if not os.path.exists(ks):
     subprocess.run(["keytool", "-genkey", "-v", "-keystore", ks, "-storepass", "android", "-alias", "androiddebugkey", "-keypass", "android", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-dname", "CN=Android Debug,O=Android,C=US"], check=True)
+
+with open(os.path.expanduser("~/.config/godot/editor_settings-4.3.tres"), "w") as f:
+    f.write('[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path="/usr/local/lib/android/sdk"\nexport/android/debug_keystore="' + ks + '"\nexport/android/debug_keystore_user="androiddebugkey"\nexport/android/debug_keystore_pass="android"\n')
 
 with open("export_presets.cfg", "w") as f:
     f.write('[preset.0]\nname="Android"\nplatform="Android"\nrunnable=true\nexport_filter="all_resources"\ninclude_filter="*.tres, *.gdshader, *.json, *.png, *.wav, *.ogg, *.svg"\nexclude_filter=""\nexport_path="build/android/dados_e_dragoes.apk"\n[preset.0.options]\ngradle_build/use_gradle_build=false\ngradle_build/export_format=0\narchitectures/armeabi-v7a=false\narchitectures/arm64-v8a=true\nkeystore/debug="' + ks + '"\nkeystore/debug_user="androiddebugkey"\nkeystore/debug_password="android"\npackage/unique_name="com.dadosedragoes.vtt"\npackage/name="Dados & Dragões"\npermissions/internet=true\npermissions/read_external_storage=true\n[preset.1]\nname="Windows Desktop"\nplatform="Windows Desktop"\nrunnable=true\nexport_filter="all_resources"\ninclude_filter="*.tres, *.gdshader, *.json, *.png, *.wav, *.ogg, *.svg"\nexclude_filter=""\nexport_path="build/pc/DadosEDragoes.exe"\n[preset.1.options]\nbinary_format/64_bits=true\n')
@@ -24,3 +27,6 @@ with open("scripts/network/OnlineSessionManager.gd", "w") as f:
 
 with open("env_config.json", "w") as f:
     json.dump({"SUPABASE_URL": os.environ.get("SB_URL", ""), "SUPABASE_ANON_KEY": os.environ.get("SB_KEY", "")}, f)
+
+subprocess.run(["godot", "--headless", "--verbose", "--export-debug", "Android", "build/android/dados_e_dragoes.apk"], check=True)
+subprocess.run(["godot", "--headless", "--verbose", "--export-release", "Windows Desktop", "build/pc/DadosEDragoes.exe"], check=True)
