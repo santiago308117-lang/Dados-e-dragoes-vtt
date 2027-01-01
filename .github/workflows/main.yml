@@ -1,123 +1,114 @@
-name: Instalar Core Scripts
+name: Instalar Rede e Build
 on:
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  core-scripts:
+  network-and-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Criar Core Scripts
+      - name: Criar OnlineSessionManager e Build Oficial
         run: |
-          mkdir -p scripts/core
-          cat << 'EOF' > scripts/core/AppConfig.gd
+          mkdir -p scripts/network .github/workflows
+          cat << 'EOF' > scripts/network/OnlineSessionManager.gd
           extends Node
-          const SAVE_DIR := "user://dados_e_dragoes/"
-          const CAMPAIGNS_DIR := "user://dados_e_dragoes/campaigns/"
-          const CHARACTERS_DIR := "user://dados_e_dragoes/characters/"
-          const PDF_DIR := "user://dados_e_dragoes/imported_pdfs/"
-          var supabase_url: String = ""
-          var supabase_anon_key: String = ""
-          var device_id: String = ""
-          var player_nickname: String = "Aventureiro"
-          var active_edition: String = "2024"
-          var selected_dice_skin: int = 0
-          var dm_roll_hidden: bool = false
-          var discord_voice_link: String = ""
-          signal edition_changed(new_edition: String)
-          signal dm_roll_mode_changed(is_hidden: bool)
+          var is_online: bool = false
+          var is_master: bool = false
+          var current_room_code: String = ""
+          var room_discord_url: String = ""
+          var _poll_timer: Timer
+          var _last_log_ts: String = ""
+          signal room_joined(room_data: Dictionary)
+          signal tokens_updated(tokens: Array)
+          signal initiative_updated(entries: Array)
+          signal new_log_entry(entry: Dictionary)
+          signal network_error(message: String)
           func _ready() -> void:
-          	for d in [SAVE_DIR, CAMPAIGNS_DIR, CHARACTERS_DIR, PDF_DIR]:
-          		if not DirAccess.dir_exists_absolute(d): DirAccess.make_dir_recursive_absolute(d)
-          	if FileAccess.file_exists("res://env_config.json"):
-          		var p = JSON.parse_string(FileAccess.open("res://env_config.json", FileAccess.READ).get_as_text())
-          		if typeof(p) == TYPE_DICTIONARY:
-          			supabase_url = p.get("SUPABASE_URL", "")
-          			supabase_anon_key = p.get("SUPABASE_ANON_KEY", "")
-          	var cfg := ConfigFile.new()
-          	if cfg.load(SAVE_DIR + "prefs.cfg") == OK:
-          		device_id = cfg.get_value("user", "device_id", "")
-          		player_nickname = cfg.get_value("user", "nickname", "Aventureiro")
-          		active_edition = cfg.get_value("rules", "edition", "2024")
-          		selected_dice_skin = cfg.get_value("visual", "dice_skin", 0)
-          		discord_voice_link = cfg.get_value("social", "discord_voice", "")
-          	if device_id == "":
-          		device_id = "dd_" + str(Time.get_unix_time_from_system()) + "_" + str(randi() % 999999)
-          		save_user_prefs()
-          func save_user_prefs() -> void:
-          	var cfg := ConfigFile.new()
-          	cfg.set_value("user", "device_id", device_id)
-          	cfg.set_value("user", "nickname", player_nickname)
-          	cfg.set_value("rules", "edition", active_edition)
-          	cfg.set_value("visual", "dice_skin", selected_dice_skin)
-          	cfg.set_value("social", "discord_voice", discord_voice_link)
-          	cfg.save(SAVE_DIR + "prefs.cfg")
-          func set_edition(ed: String) -> void:
-          	if ed in ["2014", "2024"] and active_edition != ed:
-          		active_edition = ed
-          		save_user_prefs()
-          		edition_changed.emit(active_edition)
-          func toggle_dm_roll_hidden() -> bool:
-          	dm_roll_hidden = not dm_roll_hidden
-          	dm_roll_mode_changed.emit(dm_roll_hidden)
-          	return dm_roll_hidden
-          func open_discord_voice(url: String = "") -> void:
-          	var t := url if url != "" else discord_voice_link
-          	if t == "": t = "https://discord.com"
-          	OS.shell_open(t)
+          	_poll_timer = Timer.new(); _poll_timer.wait_time = 1.2
+          	_poll_timer.timeout.connect(_sync_room_state); add_child(_poll_timer)
+          func create_room(room_name: String, discord_url: String, initial_scene: Dictionary) -> void:
+          	var code := "DD-%04d" % randi_range(1000, 9999)
+          	var payload := {"room_code": code, "room_name": room_name, "master_device_id": AppConfig.device_id, "rules_edition": AppConfig.active_edition, "discord_voice_url": discord_url, "active_scene_json": initial_scene}
+          	_req("POST", "/rest/v1/dd_rooms", payload, func(ok: bool, _d):
+          		if ok:
+          			is_online = true; is_master = true; current_room_code = code; room_discord_url = discord_url
+          			_poll_timer.start(); room_joined.emit(payload)
+          		else: network_error.emit("Erro ao criar sala online.")
+          	)
+          func join_room(code: String) -> void:
+          	var c := code.strip_edges().to_upper()
+          	_req("GET", "/rest/v1/dd_rooms?room_code=eq." + c + "&is_active=eq.true", null, func(ok: bool, data):
+          		if ok and typeof(data) == TYPE_ARRAY and data.size() > 0:
+          			var r: Dictionary = data[0]
+          			is_online = true; is_master = (r.get("master_device_id", "") == AppConfig.device_id)
+          			current_room_code = c; room_discord_url = r.get("discord_voice_url", "")
+          			AppConfig.set_edition(r.get("rules_edition", "2024")); _poll_timer.start(); room_joined.emit(r)
+          		else: network_error.emit("Sala não encontrada.")
+          	)
+          func push_token_state(token_data: Dictionary) -> void:
+          	if not is_online: return
+          	token_data["room_code"] = current_room_code; token_data["owner_device_id"] = AppConfig.device_id
+          	_req("POST", "/rest/v1/dd_room_tokens?on_conflict=room_code,token_uid", token_data, func(_o, _d): pass)
+          func push_roll_log(actor: String, title: String, roll_dict: Dictionary, element: String = "none") -> void:
+          	var entry := {"room_code": current_room_code, "sender_device_id": AppConfig.device_id, "actor_name": actor, "action_title": title, "formula": roll_dict.get("formula", ""), "dice_results": roll_dict.get("rolls", []), "total_result": roll_dict.get("total", 0), "element_type": element, "is_hidden": (is_master and AppConfig.dm_roll_hidden)}
+          	new_log_entry.emit(entry)
+          	if is_online and not entry["is_hidden"]:
+          		_req("POST", "/rest/v1/dd_room_log", entry, func(_o, _d): pass)
+          func reveal_hidden_roll(entry: Dictionary) -> void:
+          	if not is_online or not is_master: return
+          	var pub := entry.duplicate(); pub["is_hidden"] = false; pub["action_title"] = "[Revelado] " + str(entry.get("action_title", ""))
+          	_req("POST", "/rest/v1/dd_room_log", pub, func(_o, _d): pass)
+          func _sync_room_state() -> void:
+          	if not is_online or current_room_code == "": return
+          	_req("GET", "/rest/v1/dd_room_tokens?room_code=eq." + current_room_code, null, func(ok: bool, d): if ok and typeof(d) == TYPE_ARRAY: tokens_updated.emit(d))
+          	_req("GET", "/rest/v1/dd_room_initiative?room_code=eq." + current_room_code + "&order=sort_order.asc", null, func(ok: bool, d): if ok and typeof(d) == TYPE_ARRAY: initiative_updated.emit(d))
+          	_req("GET", "/rest/v1/dd_room_log?room_code=eq." + current_room_code + "&is_hidden=eq.false&order=created_at.desc&limit=10", null, func(ok: bool, d):
+          		if ok and typeof(d) == TYPE_ARRAY and d.size() > 0:
+          			var n: Dictionary = d[0]; var ts := str(n.get("created_at", ""))
+          			if ts != _last_log_ts and n.get("sender_device_id", "") != AppConfig.device_id:
+          				_last_log_ts = ts; new_log_entry.emit(n)
+          	)
+          func _req(method: String, path: String, body, cb: Callable) -> void:
+          	var http := HTTPRequest.new(); add_child(http)
+          	var hdrs := PackedStringArray(["apikey: " + AppConfig.supabase_anon_key, "Authorization: Bearer " + AppConfig.supabase_anon_key, "Content-Type: application/json", "Prefer: resolution=merge-duplicates,return=representation"])
+          	http.request_completed.connect(func(_r: int, code: int, _h: PackedStringArray, raw: PackedByteArray):
+          		http.queue_free(); var t := raw.get_string_from_utf8()
+          		cb.call(code >= 200 and code < 300, JSON.parse_string(t) if t != "" else null)
+          	)
+          	http.request(AppConfig.supabase_url + path, hdrs, HTTPClient.METHOD_GET if method == "GET" else HTTPClient.METHOD_POST, JSON.stringify(body) if body != null else "")
           EOF
-          cat << 'EOF' > scripts/core/RulesEngine.gd
-          extends Node
-          const METERS_PER_SQUARE := 1.5
-          const FEET_PER_SQUARE := 5
-          func get_modifier(score: int) -> int: return floori((score - 10) / 2.0)
-          func format_modifier(mod: int) -> String: return ("+" + str(mod)) if mod >= 0 else str(mod)
-          func get_proficiency_bonus(lvl: int) -> int: return 2 + floori((clampi(lvl, 1, 20) - 1) / 4.0)
-          func format_distance(meters: float) -> String:
-          	var sq := roundi(meters / METERS_PER_SQUARE)
-          	return "%.1f m / %d pés" % [sq * METERS_PER_SQUARE, sq * FEET_PER_SQUARE]
-          func parse_and_roll(formula: String, mode: String = "normal") -> Dictionary:
-          	var clean := formula.to_lower().replace(" ", "")
-          	var bonus := 0
-          	var dice_part := clean
-          	if "+" in clean:
-          		var p := clean.split("+"); dice_part = p[0]; bonus = int(p[1])
-          	elif "-" in clean:
-          		var p := clean.split("-"); dice_part = p[0]; bonus = -int(p[1])
-          	var ds := dice_part.split("d")
-          	var count := maxi(1, int(ds[0])) if ds[0] != "" else 1
-          	var sides := maxi(2, int(ds[1])) if ds.size() > 1 else 20
-          	var rolls: Array[int] = []
-          	var total_dice := 0
-          	if count == 1 and sides == 20 and mode in ["vantagem", "desvantagem"]:
-          		var r1 := randi_range(1, 20); var r2 := randi_range(1, 20)
-          		rolls = [r1, r2]
-          		total_dice = maxi(r1, r2) if mode == "vantagem" else mini(r1, r2)
-          	else:
-          		for i in range(count):
-          			var r := randi_range(1, sides); rolls.append(r); total_dice += r
-          	return {"formula": formula, "mode": mode, "rolls": rolls, "bonus": bonus, "total": total_dice + bonus}
-          EOF
-          cat << 'EOF' > scripts/core/AudioManager.gd
-          extends Node
-          var music_player: AudioStreamPlayer
-          var sfx_player: AudioStreamPlayer
-          var is_muted: bool = false
-          func _ready() -> void:
-          	music_player = AudioStreamPlayer.new(); add_child(music_player)
-          	sfx_player = AudioStreamPlayer.new(); add_child(sfx_player)
-          	if ResourceLoader.exists("res://audio/music/epic_boss_battle.ogg"):
-          		music_player.stream = load("res://audio/music/epic_boss_battle.ogg"); music_player.play()
-          func play_dice_or_element_sfx(element: String = "none") -> void:
-          	if is_muted: return
-          	var p := "res://audio/sfx/dice_roll.wav"
-          	if ResourceLoader.exists(p): sfx_player.stream = load(p); sfx_player.play()
-          func set_muted(muted: bool) -> void:
-          	is_muted = muted; AudioServer.set_bus_mute(0, is_muted)
-          EOF
+          cat << 'INNER' > .github/workflows/build.yml
+          name: Compilar APK e PC
+          on:
+            workflow_dispatch:
+          jobs:
+            build:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                - uses: actions/setup-java@v4
+                  with: {distribution: 'temurin', java-version: '17'}
+                - run: |
+                    mkdir -p ~/.android
+                    keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+                    BASE="https://github.com"
+                    wget -q "${BASE}/Godot_v4.3-stable_linux.x86_64.zip" && unzip -q Godot_v4.3-stable_linux.x86_64.zip && mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot && chmod +x /usr/local/bin/godot
+                    mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+                    wget -q "${BASE}/Godot_v4.3-stable_export_templates.tpz" && unzip -q Godot_v4.3-stable_export_templates.tpz && mv templates/* ~/.local/share/godot/export_templates/4.3.stable/
+                    printf '{"SUPABASE_URL":"%s","SUPABASE_ANON_KEY":"%s"}' "${{ secrets.SUPABASE_URL }}" "${{ secrets.SUPABASE_ANON_KEY }}" > env_config.json
+                    mkdir -p build/android build/pc
+                    godot --headless --export-release "Android" build/android/dados_e_dragoes.apk
+                    godot --headless --export-release "Windows Desktop" build/pc/DadosEDragoes.exe
+                - uses: actions/upload-artifact@v4
+                  with:
+                    name: dados_e_dragoes_builds
+                    path: |
+                      build/android/dados_e_dragoes.apk
+                      build/pc/DadosEDragoes.exe
+          INNER
           git config user.name "Bot"
           git config user.email "bot@dadosedragoes.local"
           git add .
-          git commit -m "core scripts"
+          git commit -m "network e build workflow"
           git push
