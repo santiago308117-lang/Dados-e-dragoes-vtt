@@ -14,12 +14,12 @@ jobs:
         run: |
           mkdir -p ~/.android ~/.local/share/godot/export_templates/4.3.stable build/android build/pc
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          BASE="https://github.com"
-          wget -q "${BASE}/Godot_v4.3-stable_linux.x86_64.zip"
+          URL="https://github.com"
+          wget -q "${URL}/Godot_v4.3-stable_linux.x86_64.zip"
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
           mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
           chmod +x /usr/local/bin/godot
-          wget -q "${BASE}/Godot_v4.3-stable_export_templates.tpz"
+          wget -q "${URL}/Godot_v4.3-stable_export_templates.tpz"
           unzip -q Godot_v4.3-stable_export_templates.tpz
           mv templates/* ~/.local/share/godot/export_templates/4.3.stable/
           printf '{"SUPABASE_URL":"%s","SUPABASE_ANON_KEY":"%s"}' "${{ secrets.SUPABASE_URL }}" "${{ secrets.SUPABASE_ANON_KEY }}" > env_config.json
