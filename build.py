@@ -1,4 +1,4 @@
-import os, shutil, subprocess
+import os, json, shutil, subprocess
 
 for d in ["scripts/core", "scripts/network", "scripts/ui", "scripts/vtt", "scripts/data", "scenes", "themes", "build/android", "build/pc", os.path.expanduser("~/.android"), os.path.expanduser("~/.config/godot"), os.path.expanduser("~/.local/share/godot/export_templates/4.3.stable")]:
     os.makedirs(d, exist_ok=True)
@@ -38,4 +38,5 @@ with open("env_config.json", "w") as f:
 
 subprocess.run(["godot", "--headless", "--export-debug", "Android", "build/android/dados_e_dragoes.apk"], check=True)
 subprocess.run(["godot", "--headless", "--export-release", "Windows Desktop", "build/pc/DadosEDragoes.exe"], check=True)
+
 
