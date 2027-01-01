@@ -1,4 +1,3 @@
-
 import os, json, shutil, subprocess
 
 home = os.path.expanduser("~")
@@ -16,14 +15,14 @@ ks = os.path.join(and_dir, "debug.keystore")
 if not os.path.exists(ks):
     subprocess.run(["keytool", "-genkey", "-v", "-keystore", ks, "-storetype", "JKS", "-storepass", "android", "-alias", "androiddebugkey", "-keypass", "android", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-dname", "CN=Android Debug,O=Android,C=US"], check=True)
 
-for r, _, files in os.walk("/"):
-    if r.startswith(("/proc", "/sys", "/dev", home)): continue
+for r, _, files in os.walk(home):
+    if r == tpl_dir: continue
     for fn in files:
-        if fn.startswith(("android_", "windows_")) and fn.endswith((".apk", ".exe", ".zip")):
+        if fn.startswith(("android_", "windows_")) and fn.endswith((".apk", ".exe")):
             dst = os.path.join(tpl_dir, fn)
             if not os.path.exists(dst): shutil.copy2(os.path.join(r, fn), dst)
 
-sdk_path = os.environ.get("ANDROID_HOME", "/usr/lib/android-sdk")
+sdk_path = os.environ.get("ANDROID_HOME", "/usr/local/lib/android/sdk")
 java_path = os.path.dirname(os.path.dirname(os.path.realpath(shutil.which("java"))))
 
 with open(os.path.join(cfg_dir, "editor_settings-4.3.tres"), "w") as f:
@@ -49,6 +48,7 @@ with open("env_config.json", "w") as f:
 
 subprocess.run(["godot", "--headless", "--export-debug", "Android", "build/android/dados_e_dragoes.apk"], check=True)
 subprocess.run(["godot", "--headless", "--export-release", "Windows Desktop", "build/pc/DadosEDragoes.exe"], check=True)
+
 
 
 
