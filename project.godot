@@ -1,0 +1,19 @@
+config_version=5
+[application]
+config/name="Dados & Dragões"
+run/main_scene="res://scenes/MainShell.tscn"
+config/features=PackedStringArray("4.3", "Mobile")
+[autoload]
+AppConfig="*res://scripts/core/AppConfig.gd"
+RulesEngine="*res://scripts/core/RulesEngine.gd"
+AudioManager="*res://scripts/core/AudioManager.gd"
+OnlineSessionManager="*res://scripts/network/OnlineSessionManager.gd"
+[display]
+window/size/viewport_width=1080
+window/size/viewport_height=2340
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+[rendering]
+renderer/rendering_method="mobile"
