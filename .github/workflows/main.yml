@@ -1,114 +1,149 @@
-name: Instalar Rede e Build
+name: Instalar Pacote 2A (Interface Oficial)
 on:
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  network-and-build:
+  pacote-2a:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Criar OnlineSessionManager e Build Oficial
+      - name: Criar Tema e MainShell Oficial
         run: |
-          mkdir -p scripts/network .github/workflows
-          cat << 'EOF' > scripts/network/OnlineSessionManager.gd
-          extends Node
-          var is_online: bool = false
-          var is_master: bool = false
-          var current_room_code: String = ""
-          var room_discord_url: String = ""
-          var _poll_timer: Timer
-          var _last_log_ts: String = ""
-          signal room_joined(room_data: Dictionary)
-          signal tokens_updated(tokens: Array)
-          signal initiative_updated(entries: Array)
-          signal new_log_entry(entry: Dictionary)
-          signal network_error(message: String)
-          func _ready() -> void:
-          	_poll_timer = Timer.new(); _poll_timer.wait_time = 1.2
-          	_poll_timer.timeout.connect(_sync_room_state); add_child(_poll_timer)
-          func create_room(room_name: String, discord_url: String, initial_scene: Dictionary) -> void:
-          	var code := "DD-%04d" % randi_range(1000, 9999)
-          	var payload := {"room_code": code, "room_name": room_name, "master_device_id": AppConfig.device_id, "rules_edition": AppConfig.active_edition, "discord_voice_url": discord_url, "active_scene_json": initial_scene}
-          	_req("POST", "/rest/v1/dd_rooms", payload, func(ok: bool, _d):
-          		if ok:
-          			is_online = true; is_master = true; current_room_code = code; room_discord_url = discord_url
-          			_poll_timer.start(); room_joined.emit(payload)
-          		else: network_error.emit("Erro ao criar sala online.")
-          	)
-          func join_room(code: String) -> void:
-          	var c := code.strip_edges().to_upper()
-          	_req("GET", "/rest/v1/dd_rooms?room_code=eq." + c + "&is_active=eq.true", null, func(ok: bool, data):
-          		if ok and typeof(data) == TYPE_ARRAY and data.size() > 0:
-          			var r: Dictionary = data[0]
-          			is_online = true; is_master = (r.get("master_device_id", "") == AppConfig.device_id)
-          			current_room_code = c; room_discord_url = r.get("discord_voice_url", "")
-          			AppConfig.set_edition(r.get("rules_edition", "2024")); _poll_timer.start(); room_joined.emit(r)
-          		else: network_error.emit("Sala não encontrada.")
-          	)
-          func push_token_state(token_data: Dictionary) -> void:
-          	if not is_online: return
-          	token_data["room_code"] = current_room_code; token_data["owner_device_id"] = AppConfig.device_id
-          	_req("POST", "/rest/v1/dd_room_tokens?on_conflict=room_code,token_uid", token_data, func(_o, _d): pass)
-          func push_roll_log(actor: String, title: String, roll_dict: Dictionary, element: String = "none") -> void:
-          	var entry := {"room_code": current_room_code, "sender_device_id": AppConfig.device_id, "actor_name": actor, "action_title": title, "formula": roll_dict.get("formula", ""), "dice_results": roll_dict.get("rolls", []), "total_result": roll_dict.get("total", 0), "element_type": element, "is_hidden": (is_master and AppConfig.dm_roll_hidden)}
-          	new_log_entry.emit(entry)
-          	if is_online and not entry["is_hidden"]:
-          		_req("POST", "/rest/v1/dd_room_log", entry, func(_o, _d): pass)
-          func reveal_hidden_roll(entry: Dictionary) -> void:
-          	if not is_online or not is_master: return
-          	var pub := entry.duplicate(); pub["is_hidden"] = false; pub["action_title"] = "[Revelado] " + str(entry.get("action_title", ""))
-          	_req("POST", "/rest/v1/dd_room_log", pub, func(_o, _d): pass)
-          func _sync_room_state() -> void:
-          	if not is_online or current_room_code == "": return
-          	_req("GET", "/rest/v1/dd_room_tokens?room_code=eq." + current_room_code, null, func(ok: bool, d): if ok and typeof(d) == TYPE_ARRAY: tokens_updated.emit(d))
-          	_req("GET", "/rest/v1/dd_room_initiative?room_code=eq." + current_room_code + "&order=sort_order.asc", null, func(ok: bool, d): if ok and typeof(d) == TYPE_ARRAY: initiative_updated.emit(d))
-          	_req("GET", "/rest/v1/dd_room_log?room_code=eq." + current_room_code + "&is_hidden=eq.false&order=created_at.desc&limit=10", null, func(ok: bool, d):
-          		if ok and typeof(d) == TYPE_ARRAY and d.size() > 0:
-          			var n: Dictionary = d[0]; var ts := str(n.get("created_at", ""))
-          			if ts != _last_log_ts and n.get("sender_device_id", "") != AppConfig.device_id:
-          				_last_log_ts = ts; new_log_entry.emit(n)
-          	)
-          func _req(method: String, path: String, body, cb: Callable) -> void:
-          	var http := HTTPRequest.new(); add_child(http)
-          	var hdrs := PackedStringArray(["apikey: " + AppConfig.supabase_anon_key, "Authorization: Bearer " + AppConfig.supabase_anon_key, "Content-Type: application/json", "Prefer: resolution=merge-duplicates,return=representation"])
-          	http.request_completed.connect(func(_r: int, code: int, _h: PackedStringArray, raw: PackedByteArray):
-          		http.queue_free(); var t := raw.get_string_from_utf8()
-          		cb.call(code >= 200 and code < 300, JSON.parse_string(t) if t != "" else null)
-          	)
-          	http.request(AppConfig.supabase_url + path, hdrs, HTTPClient.METHOD_GET if method == "GET" else HTTPClient.METHOD_POST, JSON.stringify(body) if body != null else "")
+          mkdir -p themes scenes scripts/ui .github/workflows
+          cat << 'EOF' > themes/DadosEDragoesTheme.tres
+          [gd_resource type="Theme" format=3]
+          [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+          bg_color = Color(0.102, 0.055, 0.039, 0.92)
+          border_width_left = 2
+          border_width_top = 2
+          border_width_right = 2
+          border_width_bottom = 2
+          border_color = Color(0.831, 0.686, 0.216, 1)
+          corner_radius_top_left = 14
+          corner_radius_top_right = 14
+          corner_radius_bottom_right = 14
+          corner_radius_bottom_left = 14
+          content_margin_left = 16.0
+          content_margin_top = 14.0
+          content_margin_right = 16.0
+          content_margin_bottom = 14.0
+          [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_crimson"]
+          bg_color = Color(0.776, 0.157, 0.157, 1)
+          border_width_left = 2
+          border_width_top = 2
+          border_width_right = 2
+          border_width_bottom = 2
+          border_color = Color(0.95, 0.82, 0.45, 1)
+          corner_radius_top_left = 16
+          corner_radius_top_right = 16
+          corner_radius_bottom_right = 16
+          corner_radius_bottom_left = 16
+          [resource]
+          default_font_size = 24
+          Label/colors/font_color = Color(1, 0.973, 0.882, 1)
+          PanelContainer/styles/panel = SubResource("StyleBoxFlat_card")
+          Button/styles/normal = SubResource("StyleBoxFlat_card")
+          Button/styles/hover = SubResource("StyleBoxFlat_crimson")
+          Button/styles/pressed = SubResource("StyleBoxFlat_crimson")
           EOF
-          cat << 'INNER' > .github/workflows/build.yml
-          name: Compilar APK e PC
-          on:
-            workflow_dispatch:
-          jobs:
-            build:
-              runs-on: ubuntu-latest
-              steps:
-                - uses: actions/checkout@v4
-                - uses: actions/setup-java@v4
-                  with: {distribution: 'temurin', java-version: '17'}
-                - run: |
-                    mkdir -p ~/.android
-                    keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-                    BASE="https://github.com"
-                    wget -q "${BASE}/Godot_v4.3-stable_linux.x86_64.zip" && unzip -q Godot_v4.3-stable_linux.x86_64.zip && mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot && chmod +x /usr/local/bin/godot
-                    mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-                    wget -q "${BASE}/Godot_v4.3-stable_export_templates.tpz" && unzip -q Godot_v4.3-stable_export_templates.tpz && mv templates/* ~/.local/share/godot/export_templates/4.3.stable/
-                    printf '{"SUPABASE_URL":"%s","SUPABASE_ANON_KEY":"%s"}' "${{ secrets.SUPABASE_URL }}" "${{ secrets.SUPABASE_ANON_KEY }}" > env_config.json
-                    mkdir -p build/android build/pc
-                    godot --headless --export-release "Android" build/android/dados_e_dragoes.apk
-                    godot --headless --export-release "Windows Desktop" build/pc/DadosEDragoes.exe
-                - uses: actions/upload-artifact@v4
-                  with:
-                    name: dados_e_dragoes_builds
-                    path: |
-                      build/android/dados_e_dragoes.apk
-                      build/pc/DadosEDragoes.exe
-          INNER
+          cat << 'EOF' > scenes/MainShell.tscn
+          [gd_scene load_steps=2 format=3]
+          [ext_resource type="Script" path="res://scripts/ui/MainShell.gd" id="1"]
+          [node name="MainShell" type="Control"]
+          layout_mode = 3
+          anchors_preset = 15
+          anchor_right = 1.0
+          anchor_bottom = 1.0
+          grow_horizontal = 2
+          grow_vertical = 2
+          script = ExtResource("1")
+          EOF
+          cat << 'EOF' > scripts/ui/MainShell.gd
+          extends Control
+          var content_area: Control
+          var status_banner: Label
+          const CARDS := [
+          	{"id": "personagens", "titulo": "Personagens", "sub": "Crie e gerencie heróis"},
+          	{"id": "online", "titulo": "Jogar online", "sub": "Mesas e campanhas"},
+          	{"id": "loja", "titulo": "Tabela da loja", "sub": "Equipamentos e itens >"},
+          	{"id": "mestre", "titulo": "Mestre", "sub": "Ferramentas do mestre >"},
+          	{"id": "bestiario", "titulo": "Bestiário", "sub": "Criaturas e monstros >"},
+          	{"id": "magias", "titulo": "Magias e truques", "sub": "Grimório completo"},
+          	{"id": "livros", "titulo": "Livros originais", "sub": "Regras e aventuras >"},
+          	{"id": "config", "titulo": "Configurações", "sub": "Ajustes do app"}
+          ]
+          func _ready() -> void:
+          	_build_shell()
+          	_show_home()
+          func _build_shell() -> void:
+          	var bg := ColorRect.new(); bg.color = Color(0.08, 0.04, 0.03, 1.0)
+          	bg.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(bg)
+          	var root_vbox := VBoxContainer.new(); root_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+          	root_vbox.add_theme_constant_override("separation", 8); add_child(root_vbox)
+          	var header := VBoxContainer.new(); header.alignment = BoxContainer.ALIGNMENT_CENTER
+          	var title := Label.new(); title.text = "DADOS & DRAGÕES"; title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+          	title.add_theme_font_size_override("font_size", 42); title.add_theme_color_override("font_color", Color(0.831, 0.686, 0.216, 1))
+          	var sub := Label.new(); sub.text = "— ROLEPLAY • AVENTURAS • HISTÓRIAS —"; sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+          	sub.add_theme_font_size_override("font_size", 18); sub.add_theme_color_override("font_color", Color(0.95, 0.88, 0.72, 0.85))
+          	status_banner = Label.new(); status_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+          	status_banner.add_theme_font_size_override("font_size", 18); status_banner.add_theme_color_override("font_color", Color(0.95, 0.55, 0.45, 1))
+          	header.add_child(title); header.add_child(sub); header.add_child(status_banner); root_vbox.add_child(header)
+          	content_area = Control.new(); content_area.size_flags_vertical = Control.SIZE_EXPAND_FILL; root_vbox.add_child(content_area)
+          	var fab_row := HBoxContainer.new(); fab_row.alignment = BoxContainer.ALIGNMENT_END
+          	var dice_fab := Button.new(); dice_fab.text = "🎲 Rolar Dados 3D"; dice_fab.custom_minimum_size = Vector2(240, 68)
+          	dice_fab.pressed.connect(_on_quick_dice_pressed); fab_row.add_child(dice_fab); root_vbox.add_child(fab_row)
+          	var nav := HBoxContainer.new(); nav.custom_minimum_size = Vector2(0, 92)
+          	for tab_name in ["Início", "Rolar", "Biblioteca", "Comunidade", "Perfil"]:
+          		var b := Button.new(); b.text = tab_name; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+          		b.pressed.connect(func(): _on_nav_tab(tab_name)); nav.add_child(b)
+          	root_vbox.add_child(nav)
+          	_refresh_banner()
+          func _refresh_banner() -> void:
+          	var room_txt := ("Sala: " + OnlineSessionManager.current_room_code) if OnlineSessionManager.is_online else "Modo Offline Pronto"
+          	status_banner.text = "Edição D&D %s • %s" % [AppConfig.active_edition, room_txt]
+          func _clear_content() -> void:
+          	for c in content_area.get_children(): c.queue_free()
+          func _show_home() -> void:
+          	_clear_content()
+          	var scroll := ScrollContainer.new(); scroll.set_anchors_preset(Control.PRESET_FULL_RECT); content_area.add_child(scroll)
+          	var grid := GridContainer.new(); grid.columns = 2; grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+          	grid.add_theme_constant_override("h_separation", 14); grid.add_theme_constant_override("v_separation", 14); scroll.add_child(grid)
+          	for item in CARDS:
+          		var btn := Button.new(); btn.custom_minimum_size = Vector2(0, 150); btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+          		btn.text = item["titulo"] + "\n" + item["sub"]
+          		btn.pressed.connect(func(): _open_card(item["id"])); grid.add_child(btn)
+          func _open_card(id: String) -> void:
+          	if id == "online" and ResourceLoader.exists("res://scenes/Arena3D.tscn"):
+          		get_tree().change_scene_to_file("res://scenes/Arena3D.tscn")
+          	elif id == "mestre" and ResourceLoader.exists("res://scenes/MapEditor.tscn"):
+          		get_tree().change_scene_to_file("res://scenes/MapEditor.tscn")
+          	else:
+          		_show_subpanel(id)
+          func _show_subpanel(id: String) -> void:
+          	_clear_content()
+          	var box := VBoxContainer.new(); box.set_anchors_preset(Control.PRESET_FULL_RECT); box.add_theme_constant_override("separation", 14); content_area.add_child(box)
+          	var back := Button.new(); back.text = "← Voltar ao Início"; back.pressed.connect(_show_home); box.add_child(back)
+          	var lbl := Label.new(); lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+          	lbl.text = "Módulo: %s (Edição %s)" % [id.capitalize(), AppConfig.active_edition]; box.add_child(lbl)
+          	if id == "config":
+          		var ed_btn := Button.new(); ed_btn.text = "Alternar Edição (Atual: %s)" % AppConfig.active_edition
+          		ed_btn.pressed.connect(func(): AppConfig.set_edition("2014" if AppConfig.active_edition == "2024" else "2024"); _refresh_banner(); _show_subpanel("config"))
+          		box.add_child(ed_btn)
+          		var voice_btn := Button.new(); voice_btn.text = "🎙️ Abrir Chamada de Voz (Discord)"
+          		voice_btn.pressed.connect(func(): AppConfig.open_discord_voice()); box.add_child(voice_btn)
+          func _on_quick_dice_pressed() -> void:
+          	var r := RulesEngine.parse_and_roll("1d20+5")
+          	AudioManager.play_dice_or_element_sfx("none")
+          	OnlineSessionManager.push_roll_log(AppConfig.player_nickname, "Rolagem Rápida d20", r)
+          	status_banner.text = "Resultado 3D: %d (Dados: %s)" % [r["total"], str(r["rolls"])]
+          func _on_nav_tab(tab_name: String) -> void:
+          	if tab_name == "Início": _show_home()
+          	elif tab_name == "Rolar": _on_quick_dice_pressed()
+          	else: _show_subpanel(tab_name)
+          EOF
           git config user.name "Bot"
           git config user.email "bot@dadosedragoes.local"
           git add .
-          git commit -m "network e build workflow"
+          git commit -m "pacote 2a interface sem modo solo"
           git push
