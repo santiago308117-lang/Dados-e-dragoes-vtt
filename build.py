@@ -1,6 +1,5 @@
 
-
-import os, json, subprocess
+import os, json, shutil, subprocess
 
 home = os.path.expanduser("~")
 tpl_dir = os.path.join(home, ".local/share/godot/export_templates/4.3.stable")
@@ -16,9 +15,6 @@ with open("icon.svg", "w") as f:
 ks = os.path.join(and_dir, "debug.keystore")
 if not os.path.exists(ks):
     subprocess.run(["keytool", "-genkey", "-v", "-keystore", ks, "-storetype", "JKS", "-storepass", "android", "-alias", "androiddebugkey", "-keypass", "android", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-dname", "CN=Android Debug,O=Android,C=US"], check=True)
-
-with open(os.path.join(cfg_dir, "editor_settings-4.3.tres"), "w") as f:
-    f.write('[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path=""\nexport/android/android_sdk_path=""\nexport/android/debug_keystore="' + ks + '"\nexport/android/debug_keystore_user="androiddebugkey"\nexport/android/debug_keystore_pass="android"\n')
 
 apk_dbg = os.path.join(tpl_dir, "android_debug.apk")
 apk_rel = os.path.join(tpl_dir, "android_release.apk")
@@ -43,5 +39,11 @@ with open("env_config.json", "w") as f:
     json.dump({"SUPABASE_URL": os.environ.get("SB_URL", ""), "SUPABASE_ANON_KEY": os.environ.get("SB_KEY", "")}, f)
 
 subprocess.run(["godot", "--headless", "--editor", "--quit"], timeout=25)
+
+sdk_path = os.environ.get("ANDROID_HOME", "/usr/local/lib/android/sdk")
+java_path = os.path.dirname(os.path.dirname(os.path.realpath(shutil.which("java"))))
+with open(os.path.join(cfg_dir, "editor_settings-4.3.tres"), "w") as f:
+    f.write('[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path="' + java_path + '"\nexport/android/android_sdk_path="' + sdk_path + '"\nexport/android/debug_keystore="' + ks + '"\nexport/android/debug_keystore_user="androiddebugkey"\nexport/android/debug_keystore_pass="android"\n')
+
 subprocess.run(["godot", "--headless", "--export-release", "Windows Desktop", "build/pc/DadosEDragoes.exe"], check=True)
 subprocess.run(["godot", "--headless", "--export-debug", "Android", "build/android/dados_e_dragoes.apk"], check=True)
