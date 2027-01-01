@@ -1,149 +1,81 @@
-name: Instalar Pacote 2A (Interface Oficial)
+name: Instalar Pacote 2B
 on:
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  pacote-2a:
+  p2b:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Criar Tema e MainShell Oficial
-        run: |
-          mkdir -p themes scenes scripts/ui .github/workflows
-          cat << 'EOF' > themes/DadosEDragoesTheme.tres
-          [gd_resource type="Theme" format=3]
-          [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
-          bg_color = Color(0.102, 0.055, 0.039, 0.92)
-          border_width_left = 2
-          border_width_top = 2
-          border_width_right = 2
-          border_width_bottom = 2
-          border_color = Color(0.831, 0.686, 0.216, 1)
-          corner_radius_top_left = 14
-          corner_radius_top_right = 14
-          corner_radius_bottom_right = 14
-          corner_radius_bottom_left = 14
-          content_margin_left = 16.0
-          content_margin_top = 14.0
-          content_margin_right = 16.0
-          content_margin_bottom = 14.0
-          [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_crimson"]
-          bg_color = Color(0.776, 0.157, 0.157, 1)
-          border_width_left = 2
-          border_width_top = 2
-          border_width_right = 2
-          border_width_bottom = 2
-          border_color = Color(0.95, 0.82, 0.45, 1)
-          corner_radius_top_left = 16
-          corner_radius_top_right = 16
-          corner_radius_bottom_right = 16
-          corner_radius_bottom_left = 16
-          [resource]
-          default_font_size = 24
-          Label/colors/font_color = Color(1, 0.973, 0.882, 1)
-          PanelContainer/styles/panel = SubResource("StyleBoxFlat_card")
-          Button/styles/normal = SubResource("StyleBoxFlat_card")
-          Button/styles/hover = SubResource("StyleBoxFlat_crimson")
-          Button/styles/pressed = SubResource("StyleBoxFlat_crimson")
-          EOF
-          cat << 'EOF' > scenes/MainShell.tscn
-          [gd_scene load_steps=2 format=3]
-          [ext_resource type="Script" path="res://scripts/ui/MainShell.gd" id="1"]
-          [node name="MainShell" type="Control"]
-          layout_mode = 3
-          anchors_preset = 15
-          anchor_right = 1.0
-          anchor_bottom = 1.0
-          grow_horizontal = 2
-          grow_vertical = 2
-          script = ExtResource("1")
-          EOF
-          cat << 'EOF' > scripts/ui/MainShell.gd
-          extends Control
-          var content_area: Control
-          var status_banner: Label
-          const CARDS := [
-          	{"id": "personagens", "titulo": "Personagens", "sub": "Crie e gerencie heróis"},
-          	{"id": "online", "titulo": "Jogar online", "sub": "Mesas e campanhas"},
-          	{"id": "loja", "titulo": "Tabela da loja", "sub": "Equipamentos e itens >"},
-          	{"id": "mestre", "titulo": "Mestre", "sub": "Ferramentas do mestre >"},
-          	{"id": "bestiario", "titulo": "Bestiário", "sub": "Criaturas e monstros >"},
-          	{"id": "magias", "titulo": "Magias e truques", "sub": "Grimório completo"},
-          	{"id": "livros", "titulo": "Livros originais", "sub": "Regras e aventuras >"},
-          	{"id": "config", "titulo": "Configurações", "sub": "Ajustes do app"}
-          ]
+      - run: |
+          mkdir -p scripts/vtt scenes
+          cat << 'EOF' > scripts/vtt/Token3D.gd
+          extends Node3D
+          class_name Token3D
+          var character_name := "Herói"
+          var token_type := "hero"
+          var target_pos := Vector3.ZERO
+          var weapon_mesh: MeshInstance3D
           func _ready() -> void:
-          	_build_shell()
-          	_show_home()
-          func _build_shell() -> void:
-          	var bg := ColorRect.new(); bg.color = Color(0.08, 0.04, 0.03, 1.0)
-          	bg.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(bg)
-          	var root_vbox := VBoxContainer.new(); root_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-          	root_vbox.add_theme_constant_override("separation", 8); add_child(root_vbox)
-          	var header := VBoxContainer.new(); header.alignment = BoxContainer.ALIGNMENT_CENTER
-          	var title := Label.new(); title.text = "DADOS & DRAGÕES"; title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-          	title.add_theme_font_size_override("font_size", 42); title.add_theme_color_override("font_color", Color(0.831, 0.686, 0.216, 1))
-          	var sub := Label.new(); sub.text = "— ROLEPLAY • AVENTURAS • HISTÓRIAS —"; sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-          	sub.add_theme_font_size_override("font_size", 18); sub.add_theme_color_override("font_color", Color(0.95, 0.88, 0.72, 0.85))
-          	status_banner = Label.new(); status_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-          	status_banner.add_theme_font_size_override("font_size", 18); status_banner.add_theme_color_override("font_color", Color(0.95, 0.55, 0.45, 1))
-          	header.add_child(title); header.add_child(sub); header.add_child(status_banner); root_vbox.add_child(header)
-          	content_area = Control.new(); content_area.size_flags_vertical = Control.SIZE_EXPAND_FILL; root_vbox.add_child(content_area)
-          	var fab_row := HBoxContainer.new(); fab_row.alignment = BoxContainer.ALIGNMENT_END
-          	var dice_fab := Button.new(); dice_fab.text = "🎲 Rolar Dados 3D"; dice_fab.custom_minimum_size = Vector2(240, 68)
-          	dice_fab.pressed.connect(_on_quick_dice_pressed); fab_row.add_child(dice_fab); root_vbox.add_child(fab_row)
-          	var nav := HBoxContainer.new(); nav.custom_minimum_size = Vector2(0, 92)
-          	for tab_name in ["Início", "Rolar", "Biblioteca", "Comunidade", "Perfil"]:
-          		var b := Button.new(); b.text = tab_name; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-          		b.pressed.connect(func(): _on_nav_tab(tab_name)); nav.add_child(b)
-          	root_vbox.add_child(nav)
-          	_refresh_banner()
-          func _refresh_banner() -> void:
-          	var room_txt := ("Sala: " + OnlineSessionManager.current_room_code) if OnlineSessionManager.is_online else "Modo Offline Pronto"
-          	status_banner.text = "Edição D&D %s • %s" % [AppConfig.active_edition, room_txt]
-          func _clear_content() -> void:
-          	for c in content_area.get_children(): c.queue_free()
-          func _show_home() -> void:
-          	_clear_content()
-          	var scroll := ScrollContainer.new(); scroll.set_anchors_preset(Control.PRESET_FULL_RECT); content_area.add_child(scroll)
-          	var grid := GridContainer.new(); grid.columns = 2; grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-          	grid.add_theme_constant_override("h_separation", 14); grid.add_theme_constant_override("v_separation", 14); scroll.add_child(grid)
-          	for item in CARDS:
-          		var btn := Button.new(); btn.custom_minimum_size = Vector2(0, 150); btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-          		btn.text = item["titulo"] + "\n" + item["sub"]
-          		btn.pressed.connect(func(): _open_card(item["id"])); grid.add_child(btn)
-          func _open_card(id: String) -> void:
-          	if id == "online" and ResourceLoader.exists("res://scenes/Arena3D.tscn"):
-          		get_tree().change_scene_to_file("res://scenes/Arena3D.tscn")
-          	elif id == "mestre" and ResourceLoader.exists("res://scenes/MapEditor.tscn"):
-          		get_tree().change_scene_to_file("res://scenes/MapEditor.tscn")
-          	else:
-          		_show_subpanel(id)
-          func _show_subpanel(id: String) -> void:
-          	_clear_content()
-          	var box := VBoxContainer.new(); box.set_anchors_preset(Control.PRESET_FULL_RECT); box.add_theme_constant_override("separation", 14); content_area.add_child(box)
-          	var back := Button.new(); back.text = "← Voltar ao Início"; back.pressed.connect(_show_home); box.add_child(back)
-          	var lbl := Label.new(); lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-          	lbl.text = "Módulo: %s (Edição %s)" % [id.capitalize(), AppConfig.active_edition]; box.add_child(lbl)
-          	if id == "config":
-          		var ed_btn := Button.new(); ed_btn.text = "Alternar Edição (Atual: %s)" % AppConfig.active_edition
-          		ed_btn.pressed.connect(func(): AppConfig.set_edition("2014" if AppConfig.active_edition == "2024" else "2024"); _refresh_banner(); _show_subpanel("config"))
-          		box.add_child(ed_btn)
-          		var voice_btn := Button.new(); voice_btn.text = "🎙️ Abrir Chamada de Voz (Discord)"
-          		voice_btn.pressed.connect(func(): AppConfig.open_discord_voice()); box.add_child(voice_btn)
-          func _on_quick_dice_pressed() -> void:
-          	var r := RulesEngine.parse_and_roll("1d20+5")
-          	AudioManager.play_dice_or_element_sfx("none")
-          	OnlineSessionManager.push_roll_log(AppConfig.player_nickname, "Rolagem Rápida d20", r)
-          	status_banner.text = "Resultado 3D: %d (Dados: %s)" % [r["total"], str(r["rolls"])]
-          func _on_nav_tab(tab_name: String) -> void:
-          	if tab_name == "Início": _show_home()
-          	elif tab_name == "Rolar": _on_quick_dice_pressed()
-          	else: _show_subpanel(tab_name)
+          	target_pos = global_position
+          	var body := MeshInstance3D.new()
+          	var cap := CapsuleMesh.new(); cap.radius = 0.28; cap.height = 1.45; body.mesh = cap; body.position = Vector3(0, 0.72, 0)
+          	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.75, 0.2, 0.18) if token_type == "monster" else Color(0.22, 0.35, 0.58)
+          	body.material_override = mat; add_child(body)
+          	weapon_mesh = MeshInstance3D.new(); weapon_mesh.position = Vector3(0.36, 0.85, 0.25); add_child(weapon_mesh)
+          	set_weapon("espada")
+          func set_weapon(id: String) -> void:
+          	var m := BoxMesh.new()
+          	m.size = Vector3(0.06, 1.35, 0.08) if id == "cajado" else (Vector3(0.06, 1.05, 0.25) if id == "arco" else Vector3(0.06, 0.9, 0.12))
+          	var wmat := StandardMaterial3D.new(); wmat.albedo_color = Color(0.88, 0.78, 0.42); wmat.metallic = 0.8
+          	weapon_mesh.mesh = m; weapon_mesh.material_override = wmat
+          func _process(delta: float) -> void:
+          	if global_position.distance_to(target_pos) > 0.04:
+          		global_position = global_position.move_toward(target_pos, 4.5 * delta)
           EOF
-          git config user.name "Bot"
-          git config user.email "bot@dadosedragoes.local"
-          git add .
-          git commit -m "pacote 2a interface sem modo solo"
-          git push
+          cat << 'EOF' > scripts/vtt/Arena3DController.gd
+          extends Node3D
+          var hero: Token3D
+          var info_lbl: Label
+          var dm_btn: Button
+          var log_box: VBoxContainer
+          var popup: PopupMenu
+          const WEAPONS := [{"id":"espada","n":"Espada Longa (+7 • 1d8+4)","a":"1d20+7","d":"1d8+4","e":"none"},{"id":"arco","n":"Arco Longo (+6 • 1d8+3)","a":"1d20+6","d":"1d8+3","e":"none"},{"id":"cajado","n":"Cajado Ígneo (+7 • 2d6 Fogo)","a":"1d20+7","d":"2d6","e":"fogo"}]
+          func _ready() -> void:
+          	var cam := Camera3D.new(); cam.position = Vector3(0, 11, 10); cam.rotation_degrees = Vector3(-48, 0, 0); add_child(cam)
+          	var light := DirectionalLight3D.new(); light.rotation_degrees = Vector3(-55, 35, 0); add_child(light)
+          	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(24, 0.2, 24); cs.shape = bx; sb.add_child(cs)
+          	var mi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(24, 24); mi.mesh = pm; sb.add_child(mi); add_child(sb)
+          	hero = Token3D.new(); hero.character_name = "Eldrin (Paladino)"; hero.position = Vector3(-2, 0, 2); add_child(hero)
+          	var boss := Token3D.new(); boss.character_name = "Fera Cornuda"; boss.token_type = "monster"; boss.position = Vector3(2.5, 0, -2); add_child(boss)
+          	var ui := CanvasLayer.new(); add_child(ui)
+          	var top := HBoxContainer.new(); top.set_anchors_preset(Control.PRESET_TOP_WIDE); ui.add_child(top)
+          	var b := Button.new(); b.text = "← Início"; b.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/MainShell.tscn")); top.add_child(b)
+          	info_lbl = Label.new(); info_lbl.text = "Toque no piso para mover"; info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(info_lbl)
+          	dm_btn = Button.new(); dm_btn.text = "👁️ Aberta"; dm_btn.pressed.connect(func(): var h = AppConfig.toggle_dm_roll_hidden(); dm_btn.text = "🙈 Oculto" if h else "👁️ Aberta"); top.add_child(dm_btn)
+          	var vz := Button.new(); vz.text = "🎙️ Voz"; vz.pressed.connect(func(): AppConfig.open_discord_voice(OnlineSessionManager.room_discord_url)); top.add_child(vz)
+          	var lp := PanelContainer.new(); lp.set_anchors_preset(Control.PRESET_RIGHT_WIDE); lp.custom_minimum_size = Vector2(290, 0); ui.add_child(lp)
+          	log_box = VBoxContainer.new(); lp.add_child(log_box)
+          	var bot := HBoxContainer.new(); bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); ui.add_child(bot)
+          	var atk := Button.new(); atk.text = "⚔️ Escolher Arma & Atacar"; atk.size_flags_horizontal = Control.SIZE_EXPAND_FILL; atk.pressed.connect(func(): popup.popup_centered()); bot.add_child(atk)
+          	popup = PopupMenu.new(); ui.add_child(popup)
+          	for i in range(WEAPONS.size()): popup.add_item(WEAPONS[i]["n"], i)
+          	popup.id_pressed.connect(_on_atk)
+          	OnlineSessionManager.new_log_entry.connect(func(e): var l = Label.new(); l.autowrap_mode = TextServer.AUTOWRAP_WORD; l.text = "%s: %s → %d" % [e.get("actor_name",""), e.get("action_title",""), int(e.get("total_result",0))]; log_box.add_child(l))
+          func _unhandled_input(ev: InputEvent) -> void:
+          	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+          		var cam := get_viewport().get_camera_3d(); var f := cam.project_ray_origin(ev.position); var t := f + cam.project_ray_normal(ev.position) * 100.0
+          		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(f, t))
+          		if hit and hero:
+          			var d: Vector3 = hit["position"]; info_lbl.text = "Deslocamento: " + RulesEngine.format_distance(hero.global_position.distance_to(Vector3(d.x, 0, d.z)))
+          			hero.target_pos = Vector3(d.x, 0, d.z)
+          func _on_atk(i: int) -> void:
+          	var w: Dictionary = WEAPONS[i]; hero.set_weapon(w["id"])
+          	OnlineSessionManager.push_roll_log(hero.character_name, w["n"], RulesEngine.parse_and_roll(w["a"]), w["e"])
+          	OnlineSessionManager.push_roll_log(hero.character_name, "Dano", RulesEngine.parse_and_roll(w["d"]), w["e"])
+          EOF
+          printf '[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://scripts/vtt/Arena3DController.gd" id="1"]\n[node name="Arena3D" type="Node3D"]\nscript = ExtResource("1")\n' > scenes/Arena3D.tscn
+          cp scenes/Arena3D.tscn scenes/MapEditor.tscn
+          git config user.name "Bot" && git config user.email "bot@dadosedragoes.local"
+          git add . && git commit -m "pacote 2b" && git push
