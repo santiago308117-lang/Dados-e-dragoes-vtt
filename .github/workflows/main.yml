@@ -14,12 +14,13 @@ jobs:
         with:
           version: 4.3.0
           include-templates: true
-      - name: Assinar e Exportar APK e PC
+      - name: Gerar APK Android e EXE PC
         run: |
           mkdir -p ~/.android build/android build/pc
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           printf '{"SUPABASE_URL":"%s","SUPABASE_ANON_KEY":"%s"}' "${{ secrets.SUPABASE_URL }}" "${{ secrets.SUPABASE_ANON_KEY }}" > env_config.json
-          godot --headless --export-release "Android" build/android/dados_e_dragoes.apk
+          godot --headless --import || true
+          godot --headless --export-debug "Android" build/android/dados_e_dragoes.apk
           godot --headless --export-release "Windows Desktop" build/pc/DadosEDragoes.exe
       - uses: actions/upload-artifact@v4
         with:
