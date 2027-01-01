@@ -10,18 +10,14 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Instalar Godot 4 e Exportar APK e PC
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          include-templates: true
+      - name: Assinar e Exportar APK e PC
         run: |
-          mkdir -p ~/.android ~/.local/share/godot/export_templates/4.3.stable build/android build/pc
+          mkdir -p ~/.android build/android build/pc
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          URL="https://github.com"
-          wget -q "${URL}/Godot_v4.3-stable_linux.x86_64.zip"
-          unzip -q Godot_v4.3-stable_linux.x86_64.zip
-          mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
-          chmod +x /usr/local/bin/godot
-          wget -q "${URL}/Godot_v4.3-stable_export_templates.tpz"
-          unzip -q Godot_v4.3-stable_export_templates.tpz
-          mv templates/* ~/.local/share/godot/export_templates/4.3.stable/
           printf '{"SUPABASE_URL":"%s","SUPABASE_ANON_KEY":"%s"}' "${{ secrets.SUPABASE_URL }}" "${{ secrets.SUPABASE_ANON_KEY }}" > env_config.json
           godot --headless --export-release "Android" build/android/dados_e_dragoes.apk
           godot --headless --export-release "Windows Desktop" build/pc/DadosEDragoes.exe
