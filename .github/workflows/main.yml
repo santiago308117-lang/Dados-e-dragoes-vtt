@@ -15,11 +15,12 @@ jobs:
           version: 4.3.0
           use-dotnet: false
           include-templates: true
-      - name: Garantir Arquivos e Exportar APK e PC
+      - name: Configurar Editor e Exportar APK e PC
         run: |
-          mkdir -p ~/.android ~/.config/godot scripts/core scripts/network scripts/ui scripts/vtt scripts/data scenes themes build/android build/pc
+          mkdir -p ~/.android ~/.config/godot scripts/core scripts/network build/android build/pc
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          printf 'export/android/debug_keystore="%s/.android/debug.keystore"\nexport/android/debug_keystore_user="androiddebugkey"\nexport/android/debug_keystore_pass="android"\n' "$HOME" > ~/.config/godot/editor_settings-4.3.tres
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/debug_keystore="%s/.android/debug.keystore"\nexport/android/debug_keystore_user="androiddebugkey"\nexport/android/debug_keystore_pass="android"\n' "$HOME" > ~/.config/godot/editor_settings-4.3.tres
+          printf '[preset.0]\nname="Android"\nplatform="Android"\nrunnable=true\nexport_filter="all_resources"\ninclude_filter="*.tres, *.gdshader, *.json, *.png, *.wav, *.ogg, *.svg"\nexclude_filter=""\nexport_path="build/android/dados_e_dragoes.apk"\n[preset.0.options]\narchitectures/armeabi-v7a=false\narchitectures/arm64-v8a=true\npackage/unique_name="com.dadosedragoes.vtt"\npackage/name="Dados & Dragões"\npermissions/internet=true\npermissions/read_external_storage=true\n[preset.1]\nname="Windows Desktop"\nplatform="Windows Desktop"\nrunnable=true\nexport_filter="all_resources"\ninclude_filter="*.tres, *.gdshader, *.json, *.png, *.wav, *.ogg, *.svg"\nexclude_filter=""\nexport_path="build/pc/DadosEDragoes.exe"\n' > export_presets.cfg
           printf 'extends Node\nconst METERS_PER_SQUARE := 1.5\nconst FEET_PER_SQUARE := 5\nfunc get_modifier(s: int) -> int: return floori((s - 10) / 2.0)\nfunc format_distance(m: float) -> String:\n\tvar sq := roundi(m / METERS_PER_SQUARE)\n\treturn "%%.1f m / %%d pés" %% [sq * METERS_PER_SQUARE, sq * FEET_PER_SQUARE]\nfunc parse_and_roll(f: String, mode: String = "normal") -> Dictionary:\n\tvar r := randi_range(1, 20)\n\treturn {"formula": f, "rolls": [r], "total": r + 5}\n' > scripts/core/RulesEngine.gd
           printf 'extends Node\nfunc play_dice_or_element_sfx(_e: String = "none") -> void: pass\n' > scripts/core/AudioManager.gd
           printf 'extends Node\nvar is_online := false\nvar is_master := false\nvar current_room_code := ""\nvar room_discord_url := ""\nsignal new_log_entry(entry: Dictionary)\nfunc push_roll_log(actor: String, title: String, rd: Dictionary, el: String = "none") -> void:\n\tnew_log_entry.emit({"actor_name": actor, "action_title": title, "formula": rd.get("formula",""), "dice_results": rd.get("rolls",[]), "total_result": rd.get("total",0), "element_type": el, "is_hidden": (is_master and AppConfig.dm_roll_hidden)})\n' > scripts/network/OnlineSessionManager.gd
